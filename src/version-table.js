@@ -26,14 +26,14 @@ export const VERSION_TABLE = {
   "assert-fail-single-message": {
     module: "assert",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "assert.fail() with >1 arg works, emits DEP0094; fail(Symbol) -> AssertionError ERR_ASSERTION generatedMessage:false",
     node26: "fail() is single-message; multi-arg -> TypeError ERR_INVALID_ARG_TYPE; fail(Symbol) -> TypeError",
     tests: {
       v24: "test-assert-fail-deprecation.js",
       node26: "test-assert.js",
     },
-    source: "set rows 1-2",
+    source: "set rows 1-2; gated in step 2",
   },
   "assert-deep-diff-rendering": {
     module: "assert",
@@ -519,9 +519,9 @@ export const VERSION_TABLE = {
     source: "export diff (descriptor changed)",
   },
   "export-changed:assert.fail": {
-    module: "assert", kind: "export-changed", status: "pending",
+    module: "assert", kind: "export-changed", status: "gated",
     v24: "function:fail:5", node26: "function:fail:1", tests: null,
-    source: "export diff (descriptor changed)",
+    source: "export diff (descriptor changed); gated in step 2 — fail.length is 5 under 24, 1 under 26",
   },
   "export-changed:assert.match": {
     module: "assert", kind: "export-changed", status: "pending",
