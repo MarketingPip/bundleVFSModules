@@ -59,14 +59,14 @@ export const VERSION_TABLE = {
   "util-inspect-proxy-rewrap": {
     module: "util",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "Proxy inspected as its target (throwing traps propagate)",
     node26: "Proxy re-wrapped per proxy in the target chain; showProxy semantics changed",
     tests: {
       v24: "test-util-inspect-proxy.js",
       node26: "test-util-inspect-proxy.js",
     },
-    source: "set row 6",
+    source: "set row 6; gated in proxy lane B",
   },
   "util-parseenv-null-prototype": {
     module: "util",
@@ -485,11 +485,11 @@ export const VERSION_TABLE = {
   "repl-proxy-display": {
     module: "repl",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "showProxy = false + new Proxy({x:42}, {}) -> '{ x: 42 }' (unwrapped)",
     node26: "same -> 'Proxy({ x: 42 })'",
     tests: { v24: "test-repl.js", node26: "test-repl.js" },
-    source: "set row 55",
+    source: "set row 55; gated in proxy lane B (same util head)",
   },
 
   // ---- export-surface changes (46 entries, from parity/drift/node26-export-diff.md) ----
