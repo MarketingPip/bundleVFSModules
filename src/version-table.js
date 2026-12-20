@@ -38,11 +38,11 @@ export const VERSION_TABLE = {
   "assert-deep-diff-rendering": {
     module: "assert",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "deep-equal failure diffs render values without a Proxy wrapper; Map/Set null keys, Promise identity per v24",
     node26: "diffs render the Proxy wrapper; Map/Set null/primitive keys report inequality; distinct Promise.resolve(1)s fail deepEqual",
     tests: { v24: "test-assert-deep.js", node26: "test-assert-deep.js" },
-    source: "set row 3",
+    source: "set row 3; gated in proxy lane A (Crypto subtest leftover, host artifact)",
   },
   "buffer-detached-isascii-isutf8": {
     module: "buffer",

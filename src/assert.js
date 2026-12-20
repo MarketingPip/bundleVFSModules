@@ -27,6 +27,11 @@
 // ponytail: version-gate — TARGET_NODE selects the Node 24 vs 26 fail()
 // behaviour (table: assert-fail-single-message); see src/version-gate.js.
 import { isTarget24 } from "./version-gate.js";
+// ponytail: Node 26 diff rendering (Proxy re-wrap + Promise value) already
+// lives in util's inspect (U5 bridge); delegate instead of duplicating
+// ~150 lines into this vendored copy. Ceiling: assert bundle embeds util.
+// Upgrade path: shared internal inspect-proxy module if a third copy appears.
+import { inspect as utilInspect, types as utilTypes } from "./util.js";
 const __uc = (fn) => Function.prototype.call.bind(fn);
 const __SafeStringIterator = (str) => String(str)[Symbol.iterator]();
 class __SafeMap extends globalThis.Map {}
@@ -2496,6 +2501,28 @@ const __inspectMod = (() => {
       return ctx.stylize("null", "null");
     }
 
+    // Node 26: showProxy:false re-wraps proxies as Proxy(target). The
+    // vendored copy has no proxy detection; util's bridge does, and its
+    // inspect already renders the wrap (U5). Delegate only this value —
+    // delegating whole diffs regresses Buffer/Set/URL rendering, which
+    // the vendored copy gets right. No bridge (browser): isProxy is
+    // false and the v24 rendering below stands.
+    // ponytail: fixed diff options + re-indent; nested-proxy depth resets.
+    if (!isTarget24 && !ctx.showProxy && utilTypes.isProxy(value)) {
+      const rendered = utilInspect(value, {
+        compact: false,
+        customInspect: ctx.customInspect,
+        depth: 1000,
+        maxArrayLength: Infinity,
+        showHidden: false,
+        showProxy: false,
+        sorted: true,
+        getters: true,
+      });
+      const pad = " ".repeat(ctx.indentationLvl || 0);
+      return rendered.split("\n").join(`\n${pad}`);
+    }
+
     // Memorize the context for custom inspection on proxies.
     const context = value;
     // Always check for proxies to prevent side effects and to prevent triggering
@@ -4052,6 +4079,40 @@ const __inspectMod = (() => {
   }
 
   function formatPromise(ctx, value, recurseTimes) {
+    // Node 26 diffs render the resolved value, not <pending>. The vendored
+    // getPromiseDetails stub cannot see it; util's bridge inspect can.
+    // Extract the inner rendering from "Promise { <inner> }"; any other
+    // shape falls through to the vendored path.
+    // ponytail: string extraction, ceiling is exotic promise renderings.
+    if (!isTarget24) {
+      // Extra own properties (async_id symbols etc.) are rendered by the
+      // caller separately; strip them so the bridge shows only the state,
+      // then restore descriptors exactly. Frozen promise: fall through.
+      const saved = [];
+      try {
+        for (const key of Reflect.ownKeys(value)) {
+          const desc = Object.getOwnPropertyDescriptor(value, key);
+          if (desc && desc.configurable) {
+            saved.push([key, desc]);
+            delete value[key];
+          }
+        }
+        if (Reflect.ownKeys(value).length !== 0) {
+          throw new Error("non-configurable extra properties");
+        }
+        const rendered = utilInspect(value, { customInspect: false });
+        const match = /^Promise \{ ([\s\S]*) \}$/.exec(rendered);
+        if (match) {
+          return [match[1]];
+        }
+      } catch {
+        // fall through to vendored rendering
+      } finally {
+        for (const [key, desc] of saved) {
+          Object.defineProperty(value, key, desc);
+        }
+      }
+    }
     let output;
     const { 0: state, 1: result } = getPromiseDetails(value);
     if (state === kPending) {
@@ -6677,6 +6738,17 @@ const __comparisonsMod = (() => {
     const comparator = mode !== kLoose ? objectComparisonStart : innerDeepEqual;
     const extraChecks = mode === kLoose || array.length !== a.size;
     for (const val1 of a) {
+      // Node 26: null/primitive members resolve by identity first and never
+      // reach the comparator (which reads .constructor and throws on null).
+      // v24 only did this under extraChecks; gate keeps v24 throw intact.
+      if (!isTarget24 && (val1 === null || typeof val1 !== "object")) {
+        if (b.has(val1)) {
+          continue;
+        }
+        if (mode !== kLoose) {
+          return false;
+        }
+      }
       if (extraChecks) {
         if (typeof val1 === "object") {
           if (b.has(val1)) {
