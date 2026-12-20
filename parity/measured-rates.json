@@ -3,9 +3,9 @@
   "modules": {
     "assert": {
       "date": "2026-12-20",
-      "passed": 18,
-      "source": "parity/HITLIST.md full-ranking sweep 2026-10-11 Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 18 -> 16/18; test-assert-deep.js + test-assert-fail-deprecation.js fail 1 1 isolated (genuine drift). Version-support step 2 wave 1 (PR #564, squash 7eeaf6db, 2026-12-20): 16 -> 18 passed (+2 flips test-assert.js + test-assert-fail-deprecation.js under PARITY_TARGET_NODE=24, verified 2x on landed main; denominator unchanged per banked program arithmetic).",
-      "total": 18
+      "passed": 19,
+      "source": "parity/HITLIST.md full-ranking sweep 2026-10-11 Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 18 -> 16/18; test-assert-deep.js + test-assert-fail-deprecation.js fail 1 1 isolated (genuine drift). Version-support step 2 wave 1 (PR #564, squash 7eeaf6db, 2026-12-20): 16 -> 18 passed (+2 flips test-assert.js + test-assert-fail-deprecation.js under PARITY_TARGET_NODE=24, verified 2x on landed main; denominator unchanged per banked program arithmetic). Proxy lanes A+B + KeyObject follow-up (squashes aef3ddb2, 2b4c9408, a2b7fd0c, 2026-12-20): 18 -> 19/19 (+1 flip test-assert-deep.js, differential control 18/19 vs branch 19/19, isolated 0 0; denominator corrected 18 -> 19, the 19-file sweep list incl. test-assert.js).",
+      "total": 19
     },
     "async_hooks": {
       "date": "2026-11-18",
@@ -152,9 +152,9 @@
       "total": 22
     },
     "repl": {
-      "date": "2026-11-22",
-      "passed": 95,
-      "source": "Wave R 2026-11-18: 80 -> 97 via PR #469 (48ec4216), PR #470 (92b5e369), PR #471 (c76a10f0), PR #472 (9b1ba043), PR #473 (af051744), PR #474 (99fdc0cc), PR #475 (95671045), PR #476 (d1584ac8), PR #477 (1262290a); wave-end sweep confirms 97/102 on main 1262290a Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 97 -> 95/102 (sweep 94 + 1 flake test-repl-reverse-search.js, passes 0 0 isolated); 2 genuine regressions test-repl-top-level-await.js + test-repl.js (1 1 isolated).",
+      "date": "2026-12-20",
+      "passed": 96,
+      "source": "Wave R 2026-11-18: 80 -> 97 via PR #469 (48ec4216), PR #470 (92b5e369), PR #471 (c76a10f0), PR #472 (9b1ba043), PR #473 (af051744), PR #474 (99fdc0cc), PR #475 (95671045), PR #476 (d1584ac8), PR #477 (1262290a); wave-end sweep confirms 97/102 on main 1262290a Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 97 -> 95/102 (sweep 94 + 1 flake test-repl-reverse-search.js, passes 0 0 isolated); 2 genuine regressions test-repl-top-level-await.js + test-repl.js (1 1 isolated). Proxy lane B (squash 2b4c9408, 2026-12-20): 95 -> 96/102 (+1 flip test-repl.js under PARITY_TARGET_NODE=24, isolated 1 1 control vs 0 0 branch; sweep diffs adjudicated flakes; node26 repl identical 100/108).",
       "total": 102
     },
     "sea": {
@@ -212,9 +212,9 @@
       "total": 16
     },
     "util": {
-      "date": "2026-11-23",
-      "passed": 29,
-      "source": "Wave U 2026-11-18: 28 -> 31 via PR #483 (82257ac4), PR #484 (cec33d53), PR #485 (50bee41f); wave-end sweep confirms 31/31 on main 50bee41f Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 31 -> 28/31; 3 genuine regressions test-util-inspect-proxy.js, test-util-inspect.js, test-util-parse-env.js (1 1 isolated). Version-support step 1 (PR #558, merge 5094eb17): 28 -> 29/31; +1 flip test-util-parse-env.js (re-verified exit 0 on merged main 5094eb17 under PARITY_TARGET_NODE=24, exit 1 under target 26); outside-glob files test-util.js + 2 .mjs 3/3 on branch and base.",
+      "date": "2026-12-20",
+      "passed": 30,
+      "source": "Wave U 2026-11-18: 28 -> 31 via PR #483 (82257ac4), PR #484 (cec33d53), PR #485 (50bee41f); wave-end sweep confirms 31/31 on main 50bee41f Re-baseline 2026-11-22 (shim before/after audit 2026-11-22, main 7f4610fe): 31 -> 28/31; 3 genuine regressions test-util-inspect-proxy.js, test-util-inspect.js, test-util-parse-env.js (1 1 isolated). Version-support step 1 (PR #558, merge 5094eb17): 28 -> 29/31; +1 flip test-util-parse-env.js (re-verified exit 0 on merged main 5094eb17 under PARITY_TARGET_NODE=24, exit 1 under target 26); outside-glob files test-util.js + 2 .mjs 3/3 on branch and base. Proxy lane B (squash 2b4c9408, 2026-12-20): 29 -> 30/31 (+1 flip test-util-inspect-proxy.js under PARITY_TARGET_NODE=24, differential 29/31 vs 30/31 zero regressions; node26 util identical 35/36 both sides, getcallsites-sourcemap pre-existing).",
       "total": 31
     },
     "v8": {
@@ -250,10 +250,10 @@
   },
   "node26": {
     "assert": {
-      "date": "2026-11-20",
-      "passed": 13,
+      "date": "2026-12-20",
+      "passed": 14,
       "total": 14,
-      "source": "Wave 1 A-26-1 (PR #516, merge 0f30d17c): 12 -> 13/14; no Wave 2 lane."
+      "source": "Wave 1 A-26-1 (PR #516, merge 0f30d17c): 12 -> 13/14; no Wave 2 lane. Proxy lane A + KeyObject follow-up (squashes aef3ddb2, a2b7fd0c, 2026-12-20): 13 -> 14/14 (+1 flip test-assert-deep.js staged Node 26 file, differential 13/14 vs 14/14, isolated 0 0)."
     },
     "async_hooks": {
       "date": "2026-11-21",
