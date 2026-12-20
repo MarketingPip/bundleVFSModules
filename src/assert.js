@@ -5,7 +5,9 @@
  * graph). Message-argument resolution follows Node 26
  * (lib/internal/assert/utils.js innerFail: rest-args message tuples,
  * printf-format, function messages, ERR_AMBIGUOUS_ARGUMENT /
- * ERR_INVALID_ARG_TYPE; fail() single-message per 25.0.0).
+ * ERR_INVALID_ARG_TYPE; fail() single-message per 25.0.0). Under
+ * TARGET_NODE=24, fail() keeps the v24 multi-arg form (DEP0094) and
+ * innerFail passes non-string messages through (no ERR_INVALID_ARG_TYPE).
  * The algorithms — deep comparison, value inspection, Myers diff,
  * assertion error formatting, and failing-expression extraction — are the
  * exact Node sources, mechanically transformed:
@@ -22,6 +24,9 @@
  */
 
 /* ===== primordials (generated; equivalent to Node's internal/per_context/primordials) ===== */
+// ponytail: version-gate — TARGET_NODE selects the Node 24 vs 26 fail()
+// behaviour (table: assert-fail-single-message); see src/version-gate.js.
+import { isTarget24 } from "./version-gate.js";
 const __uc = (fn) => Function.prototype.call.bind(fn);
 const __SafeStringIterator = (str) => String(str)[Symbol.iterator]();
 class __SafeMap extends globalThis.Map {}
@@ -5754,6 +5759,13 @@ const __assertUtilsMod = (() => {
         // Ignore and use default message instead
         obj.message = undefined;
       }
+    } else if (isTarget24) {
+      // ponytail: version-gate (table: assert-fail-single-message) — Node 24
+      // passes any message value through to AssertionError (v24
+      // lib/internal/assert/utils.js innerOk: no validation; Symbol ->
+      // 'Symbol(foo)'); Node 26 rejects non-string/function/Error with
+      // ERR_INVALID_ARG_TYPE (else branch below).
+      obj.message = obj.message[0];
     } else {
       throw new ERR_INVALID_ARG_TYPE(
         "message",
@@ -7252,16 +7264,68 @@ const __assertMain = (() => {
   // they lose their `this` context and will use default behavior instead of the
   // instance's custom options.
 
+  // ponytail: version-gate (table: assert-fail-single-message) — DEP0094 is
+  // emitted once per process under TARGET_NODE=24 (v24 lib/assert.js).
+  let failDeprecationWarned = false;
+
   /**
    * Throws an AssertionError with the given message.
    * @param {any | Error} [message]
    */
-  Assert.prototype.fail = function fail(message) {
-    if (isError(message)) throw message;
+  Assert.prototype.fail = function fail(actual, expected, message, operator, stackStartFn) {
+    if (isTarget24) {
+      // ponytail: version-gate (table: assert-fail-single-message) — Node 24
+      // fail(actual, expected, message, operator, stackStartFn); >1 arg works
+      // and emits DEP0094 once per process (v24 lib/assert.js). Node 26 keeps
+      // the single-message form below (fail() single-message per 25.0.0).
+      const argsLen = arguments.length;
+
+      let internalMessage = false;
+      if (actual == null && argsLen <= 1) {
+        internalMessage = true;
+        message = "Failed";
+      } else if (argsLen === 1) {
+        message = actual;
+        actual = undefined;
+      } else {
+        if (!failDeprecationWarned) {
+          failDeprecationWarned = true;
+          __emitWarning(
+            "assert.fail() with more than one argument is deprecated. " +
+              "Please use assert.strictEqual() instead or only pass a message.",
+            "DeprecationWarning",
+            "DEP0094",
+          );
+        }
+        if (argsLen === 2) operator = "!=";
+      }
+
+      if (isError(message)) throw message;
+
+      // IMPORTANT: When adding new references to `this`, ensure they use optional chaining
+      // (this?.[kOptions]?.diff) to handle cases where the method is destructured from an
+      // Assert instance and loses its context. Destructured methods will fall back
+      // to default behavior when `this` is undefined.
+      const errArgs = {
+        actual,
+        expected,
+        operator: operator === undefined ? "fail" : operator,
+        stackStartFn: stackStartFn || fail,
+        message,
+        diff: this?.[kOptions]?.diff,
+      };
+      const err = new AssertionError(errArgs);
+      if (internalMessage) {
+        err.generatedMessage = true;
+      }
+      throw err;
+    }
+
+    if (isError(actual)) throw actual;
 
     let internalMessage = false;
-    if (message === undefined) {
-      message = "Failed";
+    if (actual === undefined) {
+      actual = "Failed";
       internalMessage = true;
     }
 
@@ -7272,7 +7336,7 @@ const __assertMain = (() => {
     const errArgs = {
       operator: "fail",
       stackStartFn: fail,
-      message,
+      message: actual,
       diff: this?.[kOptions]?.diff,
     };
     const err = new AssertionError(errArgs);
@@ -7281,6 +7345,13 @@ const __assertMain = (() => {
     }
     throw err;
   };
+
+  // ponytail: version-gate (table: assert-fail-single-message) — fail.length
+  // is 5 in Node 24, 1 in Node 26 (export diff); the single implementation
+  // above declares 5 params, so restore the 26 length when not targeting 24.
+  if (!isTarget24) {
+    Object.defineProperty(Assert.prototype.fail, "length", { value: 1 });
+  }
 
   // The AssertionError is defined in internal/error.
   assert.AssertionError = AssertionError;
