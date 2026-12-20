@@ -2523,6 +2523,33 @@ const __inspectMod = (() => {
       return rendered.split("\n").join(`\n${pad}`);
     }
 
+    // KeyObject diff rendering: both Node 24 and 26 render
+    // "SecretKeyObject [KeyObject] {}" (etc.); the vendored copy drops
+    // the [KeyObject] tag. Util's inspect already renders it correctly,
+    // so delegate only this value (whole-diff delegation regresses
+    // Buffer/Set/URL — see proxy branch above). Ungated: no version
+    // difference. Browser shim KeyObjects render through the same util
+    // path, so this stays consistent there too.
+    // ponytail: fixed diff options + re-indent; nested depth resets.
+    if (utilTypes.isKeyObject(value)) {
+      try {
+        const rendered = utilInspect(value, {
+          compact: false,
+          customInspect: ctx.customInspect,
+          depth: 1000,
+          maxArrayLength: Infinity,
+          showHidden: false,
+          showProxy: false,
+          sorted: true,
+          getters: true,
+        });
+        const pad = " ".repeat(ctx.indentationLvl || 0);
+        return rendered.split("\n").join(`\n${pad}`);
+      } catch {
+        // fall through to vendored rendering
+      }
+    }
+
     // Memorize the context for custom inspection on proxies.
     const context = value;
     // Always check for proxies to prevent side effects and to prevent triggering
