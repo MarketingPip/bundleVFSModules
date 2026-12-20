@@ -26,6 +26,15 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Install dependencies
+        # run-baseline/run-oracle load the shims, which import the runtime
+        # deps (memfs, pako, dns-packet, ...) — without node_modules the
+        # baseline preflight refuses (exit 2; the last two scheduled runs
+        # died exactly there). No package-lock.json exists, so npm ci is
+        # unavailable; --omit=dev skips the jest/vitest dev deps this job
+        # never touches (no jest, no full parity suite).
+        run: npm install --omit=dev
+
       - name: Download Node 24.20.0 + 26.13.1 (SHA256-verified)
         run: |
           set -euo pipefail
