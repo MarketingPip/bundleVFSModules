@@ -44,6 +44,7 @@ import {
   streamBaseState,
 } from "../src/internals/stream-wrap-state.js";
 import { fsBindingState } from "../src/internals/fs-binding-state.js";
+import { isTarget24 } from "../src/version-gate.js";
 
 const require = createRequire(import.meta.url);
 const real = require("internal/test/binding");
@@ -66,6 +67,13 @@ const shimStreamWrap = {
 // unclosed host FileHandle, throw the Node 26 ERR_INVALID_STATE from a
 // setImmediate (message matches src/fs.js's shim-side registry word for
 // word). The registry holds only {fd, path}, never the handle.
+// ponytail: version-gate (table: fs-filehandle-gc-close) — under
+// TARGET_NODE=24 nothing is registered: the host native binding (v24)
+// already closes the fd and emits the plain Warning + DEP0137 on GC
+// (probe-verified on 24.20.0 and 24.22.1), so an adapter warning here
+// would double-emit the plain Warning and fail expectWarning's exact
+// count. The 26 throw is supplied by this registry because the v24 host
+// only warns.
 const fileHandleGcRegistry =
   typeof FinalizationRegistry !== "undefined"
     ? new FinalizationRegistry(({ fd, path }) => {
@@ -121,19 +129,25 @@ Object.defineProperties(shimFsBinding, {
   // internalBinding('fs').openFileHandle(...), which falls through to
   // the REAL host binding (v24) — the shim's own FileHandle registry is
   // never involved. This override forwards all args verbatim (so
-  // ctx.errno stays undefined) and registers the returned handle in a
-  // FinalizationRegistry that throws the Node 26 error from a
-  // setImmediate, surfacing as uncaughtException. The host binding owns
-  // the fd close; this registry only supplies the throw, and no
-  // unregister token is passed (nothing ever unregisters — the handle
-  // is dropped by the test). Only test-fs-filehandle.js calls
-  // openFileHandle among fs tests.
+  // ctx.errno stays undefined) and, under TARGET_NODE=26, registers the
+  // returned handle in a FinalizationRegistry that throws the Node 26
+  // error from a setImmediate, surfacing as uncaughtException. Under
+  // TARGET_NODE=24 nothing is registered (see the registry comment
+  // above). The host binding owns the fd close; this registry only
+  // supplies the throw, and no unregister token is passed (nothing ever
+  // unregisters — the handle is dropped by the test). Only
+  // test-fs-filehandle.js calls openFileHandle among fs tests.
   openFileHandle: {
     enumerable: true,
     configurable: true,
     value: function (...args) {
       const handle = realFsBinding.openFileHandle(...args);
-      if (fileHandleGcRegistry !== null && handle !== null && handle !== undefined) {
+      if (
+        !isTarget24 &&
+        fileHandleGcRegistry !== null &&
+        handle !== null &&
+        handle !== undefined
+      ) {
         fileHandleGcRegistry.register(handle, {
           fd: handle.fd,
           path:

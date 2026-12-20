@@ -212,14 +212,14 @@ export const VERSION_TABLE = {
   "fs-filehandle-gc-close": {
     module: "fs",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "unclosed FileHandle at GC -> DEP0137 deprecation warning",
     node26: "unclosed FileHandle at GC -> throw ERR_INVALID_STATE",
     tests: {
       v24: "test-fs-filehandle.js, test-fs-promises-file-handle-close.js",
       node26: "test-fs-filehandle.js",
     },
-    source: "set rows 27-28",
+    source: "set rows 27-28; gated in step 2 (L-FSHANDLE lane)",
   },
   "fs-filehandle-pull-lock": {
     module: "fs",

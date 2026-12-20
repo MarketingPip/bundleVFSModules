@@ -8786,6 +8786,41 @@ function buildApi(vol) {
   // (e.g. fs.closeSync(fh.fd)), the close fails and the UVException
   // ("Closing file descriptor %d on garbage collection failed") is
   // thrown instead — matching Node's C++ close-failure path.
+  // ponytail: version-gate (table: fs-filehandle-gc-close) — under
+  // TARGET_NODE=24 the same path WARNS instead (Node 24.20.0
+  // src/node_file.cc FileHandle::Close): the plain "Closing file
+  // descriptor %d on garbage collection" Warning fires on every
+  // GC-close, and DEP0137 once per process (the C++
+  // filehandle_close_warning flag), both from an unref'd setImmediate.
+  // The close-failure throw above is unchanged under both targets
+  // (Node 24: fatal UVException from setImmediate on close failure).
+  const DEP0137_MESSAGE =
+    "Closing a FileHandle object on garbage collection is deprecated. " +
+    "Please close FileHandle objects explicitly using " +
+    "FileHandle.prototype.close(). In the future, an error will be " +
+    "thrown if a file descriptor is closed during garbage collection.";
+  let dep0137Warned = false;
+  function emitFileHandleGcWarning(fd) {
+    try {
+      if (
+        typeof process === "undefined" ||
+        process === null ||
+        typeof process.emitWarning !== "function"
+      )
+        return;
+      process.emitWarning(
+        `Closing file descriptor ${fd} on garbage collection`,
+      );
+      if (dep0137Warned || process.noDeprecation) return;
+      dep0137Warned = true;
+      process.emitWarning(DEP0137_MESSAGE, {
+        type: "DeprecationWarning",
+        code: "DEP0137",
+      });
+    } catch {
+      /* no process.emitWarning (browser) — the warning is Node-only */
+    }
+  }
   const fileHandleGcRegistry =
     typeof FinalizationRegistry !== "undefined"
       ? new FinalizationRegistry(({ fd, path }) => {
@@ -8802,6 +8837,10 @@ function buildApi(vol) {
               );
               err.code = closeErr.code || "EBADF";
               throw err;
+            }
+            if (isTarget24) {
+              emitFileHandleGcWarning(fd);
+              return;
             }
             const err = new Error(
               "A FileHandle object was closed during garbage collection. " +
