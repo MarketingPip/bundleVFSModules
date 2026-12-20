@@ -20,6 +20,11 @@
 // - `transcode()` supports Node's built-in encodings; other ICU encodings
 //   fall back to TextDecoder where available.
 
+// ponytail: version-gate — TARGET_NODE selects the Node 24 vs 26
+// behaviour for detached-buffer isUtf8/isAscii (throw vs true).
+// version-gate.js is dependency-free ESM like this module.
+import { isTarget24 } from "./version-gate.js";
+
 const hasProcess =
   typeof process !== "undefined" &&
   process !== null &&
@@ -3905,11 +3910,17 @@ function isUtf8(input) {
   if (isTypedArray(input) || isAnyArrayBuffer(input)) {
     return bindingIsUtf8(input);
   }
-  // Node 26 treats detached buffers/views as empty: the DataView probe
-  // inside isAnyArrayBuffer fails on a detached genuine ArrayBuffer, so
-  // it is detected here and validates as true (was ERR_INVALID_STATE
-  // under the v24 behavior).
+  // Detached genuine ArrayBuffer: the DataView probe inside
+  // isAnyArrayBuffer fails on it, so it is detected here. Node 26 treats
+  // it as empty (true); Node 24.20.0 throws ERR_INVALID_STATE
+  // ("Cannot validate on a detached buffer", probed on the 24.20.0
+  // binary). Detached views/Buffers return true on both natives
+  // (probed), so only this arm branches.
   if (isDetachedArrayBuffer(input)) {
+    // ponytail: gate the throw, not the detection — one arm, two files.
+    if (isTarget24) {
+      throw new ERR_INVALID_STATE("Cannot validate on a detached buffer");
+    }
     return true;
   }
 
@@ -3926,6 +3937,10 @@ function isAscii(input) {
   }
   // Node 26: detached buffers/views are treated as empty (see isUtf8).
   if (isDetachedArrayBuffer(input)) {
+    // ponytail: same gate as isUtf8 — 24 throws, 26 returns true.
+    if (isTarget24) {
+      throw new ERR_INVALID_STATE("Cannot validate on a detached buffer");
+    }
     return true;
   }
 

@@ -47,14 +47,14 @@ export const VERSION_TABLE = {
   "buffer-detached-isascii-isutf8": {
     module: "buffer",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "detached ArrayBuffer -> isAscii()/isUtf8() throw ERR_INVALID_STATE",
     node26: "detached -> true (treated as empty); non-empty 0xff pre-detach -> false",
     tests: {
       v24: "test-buffer-isascii.js, test-buffer-isutf8.js",
       node26: "test-buffer-isascii.js, test-buffer-isutf8.js",
     },
-    source: "set rows 4-5",
+    source: "set rows 4-5; gated in step 2 (L-BUFFER lane)",
   },
   "util-inspect-proxy-rewrap": {
     module: "util",
