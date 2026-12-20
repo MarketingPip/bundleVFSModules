@@ -3005,6 +3005,27 @@ function getUserOptions(ctx, isCrossContext) {
  * @param {any} value
  * @returns {string|null}
  */
+// ponytail: version-gate host guard (table: util-inspect-proxy-rewrap) —
+// a Node 26 host bridge already re-wraps proxies with showProxy:false, so
+// the shim must not wrap again (double-wrap: Proxy(Proxy({}))). Probe once
+// per process; never string-sniff per-call output (custom inspect could
+// legitimately render a leading "Proxy(").
+let hostBridgeWrapsProxy;
+function bridgeWrapsProxy() {
+  if (hostBridgeWrapsProxy === undefined) {
+    try {
+      hostBridgeWrapsProxy =
+        nativeInspectBridge(new Proxy({}, {}), {
+          showProxy: false,
+          colors: false,
+        }) === "Proxy({})";
+    } catch {
+      hostBridgeWrapsProxy = false;
+    }
+  }
+  return hostBridgeWrapsProxy;
+}
+
 function getProxySpine(value) {
   try {
     return nativeInspectBridge(value, {
@@ -3203,6 +3224,32 @@ function formatValue(ctx, value, recurseTimes, level = 0, typedArray = false) {
         if (ctx.options.showProxy) {
           return nativeInspectBridge(value, bridgeOpts);
         }
+        if (isTarget24) {
+          // ponytail: version-gate (table: util-inspect-proxy-rewrap +
+          // repl-proxy-display) — v24 unwraps the proxy and renders the
+          // target with NO re-wrap; throwing traps propagate (outer catch
+          // rethrows for target 24). A v24 host bridge already renders
+          // exactly that. On a wrapping (Node 26) host, strip the wraps
+          // back off; custom-inspect results are never wrapped, so they
+          // pass through. Ceiling: colors:true on a wrapping host keeps
+          // the wraps (ANSI-stylized prefix does not match the plain
+          // strip) — yardstick host is v24, browser has no bridge.
+          const out = nativeInspectBridge(value, bridgeOpts);
+          if (!bridgeWrapsProxy()) return out;
+          const spine = getProxySpine(value);
+          const wraps = spine === null ? 0 : countProxyWraps(spine);
+          if (
+            wraps === 0 ||
+            proxyTargetUsesCustomInspect(value, out, bridgeOpts)
+          ) {
+            return out;
+          }
+          const pre = "Proxy(".repeat(wraps);
+          const suf = ")".repeat(wraps);
+          return out.startsWith(pre) && out.endsWith(suf)
+            ? out.slice(pre.length, -suf.length)
+            : out;
+        }
         // Node 26 with showProxy:false unwraps the proxy for formatting,
         // then re-wraps the result in `Proxy(...)` once per proxy in the
         // TARGET chain (formatValue, lib/internal/util/inspect.js:1117-
@@ -3237,6 +3284,9 @@ function formatValue(ctx, value, recurseTimes, level = 0, typedArray = false) {
           }
           return wrap(targetOut, wraps);
         }
+        // Host guard: a wrapping (Node 26) bridge already applied the
+        // re-wrap / custom-inspect / revoked rendering — return as-is.
+        if (bridgeWrapsProxy()) return nativeOut;
         // Lazily-fetched spine: only needed for the wrap count.
         let spine;
         const getSpine = () => {
@@ -3250,7 +3300,9 @@ function formatValue(ctx, value, recurseTimes, level = 0, typedArray = false) {
           return nativeOut;
         }
         return wrap(nativeOut, wraps);
-      } catch {
+      } catch (e) {
+        // v24: throwing proxy traps propagate out of inspect.
+        if (isTarget24) throw e;
         /* ignore, fall through to safe fallback */
       }
     }
