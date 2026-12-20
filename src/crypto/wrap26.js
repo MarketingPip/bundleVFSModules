@@ -21,7 +21,10 @@
  *      but no decoration; host async decapsulate even has a DIFFERENT
  *      message, 'Deriving bits failed').
  *  L7  createSecretKey — toCryptoKey validates KMAC key length
- *      (NotSupportedError: Invalid key length). subtle.exportKey('pkcs8')
+ *      (NotSupportedError: Invalid key length) under TARGET_NODE=26;
+ *      under TARGET_NODE=24 the check is skipped and the host's v24
+ *      behaviour stands (0-length KMAC key accepted; explicit bad
+ *      length -> DataError). subtle.exportKey('pkcs8')
  *      for EC private keys always carries the public point (host
  *      preserves the stored minimal encoding) — see ./subtle-pkcs8.js.
  *      SEC1 export normalization lives in ./sec1.js (prototype patch:
@@ -80,11 +83,23 @@ export function wrapHash(nativeHash) {
 // throws ERR_CRYPTO_INVALID_AUTH_TAG unless the given tag matches the
 // configured length exactly. Other modes (CCM, OCB) require an explicit
 // authTagLength at creation, so they are out of scope here.
+// Node 24.20.0 differs for GCM only (same file, SetAuthTag): with no
+// explicit authTagLength any NIST-valid tag length (4, 8, 12-16;
+// ncrypto IsValidGCMTagLength) is accepted, emitting DEP0182 once for
+// < 16 — see the isTarget24 arm in the wrapper below.
 function isDefault16TagCipher(algorithm) {
   const alg = String(algorithm).toLowerCase();
   return (
     alg.includes("gcm") || alg.includes("siv") || alg.includes("poly1305")
   );
+}
+
+// ponytail: version-gate (table: crypto-gcm-short-tag) — mirrors ncrypto
+// Cipher::IsValidGCMTagLength (deps/ncrypto/ncrypto.h): GCM tag lengths
+// are 4, 8, or 12-16 bytes (32-128 bits per NIST 800-38d). Lengths
+// outside that set throw on BOTH versions, so only this set is gated.
+function isValidGcmTagLength(length) {
+  return length === 4 || length === 8 || (length >= 12 && length <= 16);
 }
 
 export function wrapCreateDecipheriv(nativeCreateDecipheriv) {
@@ -109,6 +124,21 @@ export function wrapCreateDecipheriv(nativeCreateDecipheriv) {
           ? tag.byteLength
           : undefined;
       if (tagLength !== undefined && tagLength !== 16) {
+        // ponytail: version-gate (table: crypto-gcm-short-tag) —
+        // Node 24 accepts a valid short GCM tag (4, 8, 12-15) with a
+        // DEP0182 warning; Node 26 throws. Under TARGET_NODE=24
+        // delegate to the host, which accepts the tag and emits
+        // DEP0182 itself (probe-verified on 24.20.0 and host
+        // v24.22.1); the SIV / ChaCha20-Poly1305 arms keep throwing
+        // on both targets (their 24 behaviour also requires 16).
+        // Invalid lengths (0-3, 5-7, 9-11) throw on both versions.
+        if (
+          isTarget24 &&
+          String(algorithm).toLowerCase().includes("gcm") &&
+          isValidGcmTagLength(tagLength)
+        ) {
+          return origSetAuthTag.call(this, tag);
+        }
         throw new ERR_CRYPTO_INVALID_AUTH_TAG(tagLength);
       }
       return origSetAuthTag.call(this, tag);
@@ -273,6 +303,14 @@ export function patchSubtle(native) {
 // key's own bit length otherwise — both surfacing as NotSupportedError
 // 'Invalid key length'. The host applies neither (zero-length and
 // sub-32-bit KMAC keys are accepted).
+// Node 24.20.0 has no validateKmacKeyLength (its webidl KmacImportParams
+// carries no length validator): a 0-length KMAC key is accepted via
+// toCryptoKey, and an explicit bad length on a non-zero key throws
+// DataError 'Invalid key length' from the native import path — both
+// probe-verified on 24.20.0 and host v24.22.1. Under TARGET_NODE=24 the
+// check below is skipped and the call delegates to the host, which
+// already produces exactly the v24 behaviour (table:
+// crypto-kmac-zero-key).
 //
 // Prototype patch, not a per-instance wrapper: a per-instance own
 // `toCryptoKey` breaks test-crypto-keyobject-no-own-symbols and
@@ -296,7 +334,14 @@ export function patchKmacToCryptoKey(native) {
       algorithm !== null && typeof algorithm === "object"
         ? algorithm.name
         : undefined;
+    // ponytail: version-gate (table: crypto-kmac-zero-key) — the
+    // NotSupportedError below is Node 26-only. Under TARGET_NODE=24
+    // the host's native toCryptoKey already yields the v24 behaviour
+    // (0-length KMAC key accepted; explicit bad length -> DataError
+    // 'Invalid key length'), so the check is skipped and the call
+    // delegates unchanged.
     if (
+      !isTarget24 &&
       (name === "KMAC128" || name === "KMAC256") &&
       this?.type === "secret"
     ) {

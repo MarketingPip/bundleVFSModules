@@ -119,26 +119,26 @@ export const VERSION_TABLE = {
   "crypto-gcm-short-tag": {
     module: "crypto",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "12-byte GCM auth tag accepted, emits DEP0182",
     node26: "any tag length 0-15 throws 'Invalid authentication tag length: N'",
     tests: {
       v24: "test-crypto-gcm-implicit-short-tag.js",
       node26: "test-crypto-gcm-implicit-short-tag.js",
     },
-    source: "set row 13",
+    source: "set row 13; gated in step 2 wave 1 (L-CRYPTO lane)",
   },
   "crypto-kmac-zero-key": {
     module: "crypto",
     kind: "behaviour",
-    status: "pending",
+    status: "gated",
     v24: "0-length KMAC key accepted via toCryptoKey",
     node26: "0-length KMAC key -> NotSupportedError 'Invalid key length'; other 0-length keys -> DataError",
     tests: {
       v24: "test-crypto-key-objects-to-crypto-key.js",
       node26: "test-crypto-key-objects-to-crypto-key.js",
     },
-    source: "set row 14",
+    source: "set row 14; gated in step 2 wave 1 (L-CRYPTO lane)",
   },
   "crypto-openssl-aead-error": {
     module: "crypto",
